@@ -171,3 +171,51 @@ test('command line completes drafts starting with mcp instead of starting the se
   });
   assert.equal(JSON.parse(stdout)[0].text, 'mcp server setup guide');
 });
+
+test('non-Latin repeated and saved prompts have distinct ASCII command names', async (t) => {
+  const fixtureHome = await mkdtemp(join(tmpdir(), 'prompt-habits-nonlatin-'));
+  t.after(() => rm(fixtureHome, { recursive: true, force: true }));
+  await mkdir(join(fixtureHome, '.codex'));
+  const texts = ['запусти тесты', 'создай отчёт'];
+  const rows = texts.flatMap((text, i) => Array.from({ length: 3 }, (_, n) => JSON.stringify({
+    session_id: `test-${i}-${n}`, ts: Math.floor(Date.now() / 1000) - n, text,
+  })));
+  await writeFile(join(fixtureHome, '.codex', 'history.jsonl'), rows.join('\n'));
+  const fixtureEnv = { ...env, HOME: fixtureHome, USERPROFILE: fixtureHome };
+  const createClient = async () => {
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [CLI, 'mcp'], env: fixtureEnv }));
+    return client;
+  };
+  const client = await createClient();
+  const names = new Map();
+  try {
+    for (const name of await promptNames(client)) {
+      assert.match(name, /^prompt-[a-f0-9]{12}$/);
+      const { messages } = await client.getPrompt({ name });
+      names.set(messages[0].content.text, name);
+    }
+    assert.equal(names.size, 2);
+    for (const text of texts) {
+      assert.equal(await call(client, 'save_prompt', { text }), `Saved as "${names.get(text)}".`);
+    }
+    // Repeating one saved name must not silently overwrite the other.
+    for (const [text, name] of names) {
+      const { messages } = await client.getPrompt({ name });
+      assert.equal(messages[0].content.text, text);
+    }
+  } finally {
+    await client.close();
+  }
+
+  const again = await createClient();
+  try {
+    for (const [text, name] of names) {
+      assert.ok((await promptNames(again)).includes(name));
+      const { messages } = await again.getPrompt({ name });
+      assert.equal(messages[0].content.text, text);
+    }
+  } finally {
+    await again.close();
+  }
+});
