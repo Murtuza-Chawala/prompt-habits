@@ -215,3 +215,23 @@ test('project matching uses path boundaries on both platforms without guessing r
   assert.ok(found.slice(1).every((entry) => entry.reason === 'used 3 times'));
   assert.ok(!suggest(habits, { project: 'app/sub' }).some((entry) => entry.reason.includes('in this project')));
 });
+
+test('recognizes additional bare file names as path arguments', () => {
+  for (const filename of ['App.vue', 'notes.txt', 'data.csv', 'x.ipynb', 'a.swift', 'main.dart', 'Dockerfile']) {
+    assert.equal(toTemplate(`open ${filename}`), 'open {path}', filename);
+  }
+  assert.equal(toTemplate('read docker/Dockerfile before src/App.vue.'), 'read {path} before {path2}.');
+});
+
+test('extra path types leave ordinary words and unrelated extensions alone', () => {
+  assert.equal(toTemplate('explain Dockerfiles and Dockerfile.dev and my-Dockerfile'), 'explain Dockerfiles and Dockerfile.dev and my-Dockerfile');
+  assert.equal(toTemplate('keep App.vuex and data.csvx'), 'keep App.vuex and data.csvx');
+  assert.equal(toTemplate('edit Dockerfile.'), 'edit {path}.');
+});
+
+test('additional file names are grouped as a single habit', () => {
+  const [habit] = habitsOf(daily(['explain App.vue', 'explain notes.txt', 'explain Dockerfile'], 1));
+  assert.equal(habit?.text, 'explain {path}');
+  assert.equal(habit.uses, 3);
+  assert.equal(fillTemplate(habit.text, { path: 'main.dart' }), 'explain main.dart');
+});
