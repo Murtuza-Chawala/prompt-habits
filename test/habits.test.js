@@ -24,6 +24,24 @@ test('toTemplate replaces the parts that change', () => {
   assert.equal(toTemplate('compare 1 and 2'), 'compare {number} and {number2}');
 });
 
+test('single-quoted arguments group with double-quoted arguments', () => {
+  assert.equal(toTemplate("rename 'foo' to 'bar'"), 'rename {text} to {text2}');
+  assert.equal(toTemplate("rename 'app.js' to 'main.ts'"), 'rename {text} to {text2}');
+  assert.equal(toTemplate("explain 'don't stop'"), 'explain {text}');
+  assert.equal(toTemplate("compare ('foo') and 'bar'."), 'compare ({text}) and {text2}.');
+  const habits = habitsOf(daily(["rename 'foo' to 'bar'", 'rename "x" to "y"', "rename 'a' to 'b'"], 1));
+  assert.equal(habits.length, 1);
+  assert.equal(habits[0].text, 'rename {text} to {text2}');
+  assert.equal(habits[0].uses, 3);
+});
+
+test('apostrophes in ordinary words are not quote boundaries', () => {
+  for (const text of ["don't change the user's name", "Ayşe'nin ve Mehmet'in dosyası", "öğrencilerin' notları", "explain 'unfinished", "a' b' c"]) {
+    assert.equal(toTemplate(text), text);
+  }
+  assert.equal(toTemplate("don't rename 'foo' to 'bar'"), "don't rename {text} to {text2}");
+});
+
 test('Windows paths in different folders count toward one habit', () => {
   const prompts = ['open C:\\src\\app\\main.js', 'open d:\\work\\other.js', 'open E:/data/2026-12-28.md'];
   const [habit] = habitsOf(daily(prompts, 1));
