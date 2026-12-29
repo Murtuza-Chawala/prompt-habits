@@ -16,7 +16,9 @@ const VARIABLES = [
   // Match a drive or UNC path before the filename alone can become a placeholder.
   ['path', /(?<![\p{L}\p{N}_/\\])(?:[A-Za-z]:[\\/]|\\\\[\p{L}\p{N}_.-]+\\)[\p{L}\p{M}\p{N}_.@/\\-]+(?<![.@])/gu],
   // Needs a leading slash, two slashes or a file extension, so that "and/or" stays text.
-  ['path', /(?<![\p{L}\p{N}/])(?:(?:~|\.{1,2})?\/(?:[\w.@-]+\/)*[\w.@-]*\w|(?:[\w.@-]+\/){2,}[\w.@-]*\w|(?:[\w.@-]+\/)?[\w-]+\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|rb|php|cs|cpp|c|h|css|html|json|ya?ml|toml|md|sql|sh)\b)/gu],
+  ['path', /(?<![\p{L}\p{N}/])(?:(?:~|\.{1,2})?\/(?:[\w.@-]+\/)*[\w.@-]*\w|(?:[\w.@-]+\/){2,}[\w.@-]*\w|(?:[\w.@-]+\/)?[\w-]+\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|rb|php|cs|cpp|c|h|css|html|json|ya?ml|toml|md|sql|sh|vue|txt|csv|ipynb|swift|dart)\b)/gu],
+  // Dockerfile is conventionally named without an extension.
+  ['path', /(?<![\p{L}\p{N}_/\-])(?:[\w.@-]+\/)?Dockerfile(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}])/gu],
   // Match whole versions before numbers, but leave four-part addresses alone.
   ['version', /(?<![\p{L}\p{N}]|\d\.)\d+\.\d+\.\d+(?![\p{L}\p{N}]|\.\d)/gu],
   ['date', /(?<![\p{L}\p{N}])\d{4}-\d{2}-\d{2}(?![\p{L}\p{N}])/gu],
