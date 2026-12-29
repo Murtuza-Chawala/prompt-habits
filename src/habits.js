@@ -19,6 +19,8 @@ const VARIABLES = [
   // Match whole versions before numbers, but leave four-part addresses alone.
   ['version', /(?<![\p{L}\p{N}]|\d\.)\d+\.\d+\.\d+(?![\p{L}\p{N}]|\.\d)/gu],
   ['date', /(?<![\p{L}\p{N}])\d{4}-\d{2}-\d{2}(?![\p{L}\p{N}])/gu],
+  // A Git object name is 7–40 hex characters, with at least one digit.
+  ['commit', /(?<![\p{L}\p{M}\p{N}_])(?=[a-fA-F0-9]{0,39}\d)[a-fA-F0-9]{7,40}(?![\p{L}\p{M}\p{N}_])/gu],
   ['number', /(?<![\p{L}\p{N}])\d+(?![\p{L}\p{N}])/gu],
 ];
 
@@ -32,13 +34,15 @@ const FILLER = new Set([
 export function toTemplate(text) {
   let template = text.trim();
   for (const [name, pattern] of VARIABLES) {
+    // Most prompts contain no candidate hash; avoid an additional replacement pass for them.
+    if (name === 'commit' && !/[a-fA-F0-9]{7}/.test(template)) continue;
     // Skip what an earlier pattern already replaced.
     template = template.replace(/\{\w+\}|[^{]+|\{/g, (part) =>
       /^\{\w+\}$/.test(part) ? part : part.replace(pattern, `{${name}}`),
     );
   }
   const seen = {};
-  return template.replace(/\{(url|text|path|version|date|number)\}/g, (_, name) => {
+  return template.replace(/\{(url|text|path|version|date|commit|number)\}/g, (_, name) => {
     seen[name] = (seen[name] ?? 0) + 1;
     return seen[name] === 1 ? `{${name}}` : `{${name}${seen[name]}}`;
   });
