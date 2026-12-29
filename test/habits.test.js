@@ -158,3 +158,29 @@ test('stays fast on a long history', () => {
   assert.equal(habitsOf(entries).length, 9000);
   assert.ok(performance.now() - start < 5000);
 });
+
+test('git commit hashes take one distinct argument', () => {
+  const long = '1234567890abcdef1234567890abcdef12345678';
+  assert.equal(long.length, 40);
+  const template = toTemplate(`compare a1b2c3d with 09F8E7D6 and ${long}`);
+  assert.equal(template, 'compare {commit} with {commit2} and {commit3}');
+  assert.deepEqual(variablesOf(template), ['commit', 'commit2', 'commit3']);
+  assert.equal(fillTemplate(template, { commit: 'a123456', commit2: 'b123456', commit3: 'c123456' }),
+    'compare a123456 with b123456 and c123456');
+  assert.equal(toTemplate('revert (1234567), then PR 42'), 'revert ({commit}), then PR {number}');
+});
+
+test('commit hashes do not consume hex words, partial identifiers, dates or paths', () => {
+  assert.equal(toTemplate('keep defaced and deadbeef and ab12cd'), 'keep defaced and deadbeef and ab12cd');
+  const long = '1' + 'abcdef'.repeat(7);
+  assert.equal(toTemplate(`keep item_a1b2c3d and a1b2c3d_more and éa1b2c3d and a1b2c3d\u0301 and ${long}`),
+    `keep item_a1b2c3d and a1b2c3d_more and éa1b2c3d and a1b2c3d\u0301 and ${long}`);
+  assert.equal(toTemplate('see https://example.com/a1b2c3d and /tmp/a1b2c3d on 2026-12-28'),
+    'see {url} and {path} on {date}');
+});
+
+test('different git commits count toward the same habit', () => {
+  const [habit] = habitsOf(daily(['revert a1b2c3d', 'revert 9f8e7d6', 'revert 7acbdef'], 1));
+  assert.equal(habit?.text, 'revert {commit}');
+  assert.equal(habit.uses, 3);
+});
