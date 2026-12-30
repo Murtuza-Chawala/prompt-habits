@@ -12,7 +12,7 @@ const isStore = (data) =>
   (data.hidden === undefined || Array.isArray(data.hidden));
 
 /** Reads the store. A damaged file is set aside, so that nothing in it is overwritten. */
-async function readStore(path) {
+async function readStore(path, { repair = true } = {}) {
   const empty = { saved: {}, hidden: [] };
   let content;
   try {
@@ -27,6 +27,7 @@ async function readStore(path) {
   } catch {
     // Handled below, like valid JSON of the wrong shape.
   }
+  if (!repair) throw new Error(`${path} is damaged. No changes were made.`);
   const aside = `${path}.${Date.now()}.bad`;
   await rename(path, aside);
   // stdout belongs to the MCP protocol.
@@ -64,15 +65,18 @@ function matchesHidden(text) {
 }
 
 /** Prompts the person saved or hid on purpose. Everything else is derived from history. */
-export async function openStore(path = defaultStorePath()) {
-  let data = await readStore(path);
+export async function openStore(path = defaultStorePath(), options) {
+  let data = await readStore(path, options);
   let queue = Promise.resolve();
 
   /** Applies a change to the file as it is now, since another client may have written to it. */
   const update = (change) => {
     const result = queue.then(async () => {
-      const latest = await readStore(path);
-      change(latest);
+      const latest = await readStore(path, options);
+      if (change(latest) === false) {
+        data = latest;
+        return;
+      }
       const temporary = `${path}.${process.pid}.tmp`;
       await mkdir(dirname(path), { recursive: true });
       await writeFile(temporary, JSON.stringify(latest, null, 2), { mode: 0o600 });
@@ -88,6 +92,9 @@ export async function openStore(path = defaultStorePath()) {
     get saved() {
       return Object.entries(data.saved).map(([name, text]) => ({ name, text }));
     },
+    get hidden() {
+      return [...data.hidden];
+    },
     isHidden: (text) => data.hidden.some(matchesHidden(text)),
     /** Returns the text that was saved under this name before, if any. */
     save: async (name, text) => {
@@ -99,6 +106,16 @@ export async function openStore(path = defaultStorePath()) {
         latest.hidden = latest.hidden.filter((id) => !matches(id));
       });
       return previous;
+    },
+    /** Restores a suppressed history prompt by the exact key shown in the hidden list. */
+    unhide: async (key) => {
+      let removed = false;
+      await update((latest) => {
+        if (!latest.hidden.includes(key)) return false;
+        latest.hidden = latest.hidden.filter((id) => id !== key);
+        removed = true;
+      });
+      return removed;
     },
     /** Forgets a saved prompt, or stops suggesting one found in history. */
     hide: (text) =>

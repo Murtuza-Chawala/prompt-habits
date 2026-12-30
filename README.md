@@ -59,7 +59,27 @@ npx -y github:u230709007/prompt-habits rev                     # complete a draf
 npx -y github:u230709007/prompt-habits --after "run the tests" # what you ask next
 ```
 
-Add `--json` for output that other tools can read.
+Manage saved prompts and suppressed history suggestions without an MCP client
+(using the installed `prompt-habits` command, or the same `npx` prefix as above):
+
+```sh
+prompt-habits --save "translate {text} to Turkish" --name translation
+prompt-habits --list-saved --json
+prompt-habits --hide "review PR {number}"
+prompt-habits --list-hidden
+prompt-habits --unhide "<key from --list-hidden>"
+```
+
+`--save` automatically makes a command name when `--name` is omitted. Saving
+under an existing name replaces its text. `--hide` accepts a history
+prompt (even if it is below the usual minimum-use threshold) or a saved command name/text; hiding a saved command permanently forgets its saved entry.
+`--unhide` restores history suggestions by an exact listed key (not deleted saved
+commands). Management options cannot be combined with a draft or suggestion
+options, so plain words such as `save` still complete a draft. Hidden keys are
+normalized identifiers; use a key exactly as listed. Lists read the store without
+reading prompt history or modifying the store.
+
+Add `--json` to suggestions or either list for output that other tools can read.
 
 Use `--min-uses 2` to include prompts you have used twice. For an MCP client, add
 `--min-uses 2` after `mcp` in the server command and restart the server. This affects
